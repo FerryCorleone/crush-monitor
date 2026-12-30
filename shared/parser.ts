@@ -3,6 +3,8 @@ import type { Message, Parsed } from "./types";
 const time =
   "(?:\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}\\s+)?\\d{1,2}:\\d{2}(?::\\d{2})?";
 const header = new RegExp(`^(.{1,40}?)\\s+(${time})$`);
+const wechatTime =
+  /^\d{4}(?:年\d{1,2}月\d{1,2}日|([/-])\d{1,2}\1\d{1,2})\s+\d{1,2}:\d{2}(?::\d{2})?$/;
 const bracket = new RegExp(`^\\[(${time})\\]\\s*(.{1,40}?)[：:]\\s*(.*)$`);
 // Keep dates as copied: 09/10 may mean September 10 or October 9.
 const qq =
@@ -23,8 +25,8 @@ export function parseChat(raw: string): {
   const lines = raw.replace(/\r\n?/g, "\n").split("\n");
   const messages: Parsed[] = [];
   const warnings: string[] = [];
-  const nativeFormat = lines.some((l) =>
-    /^\d{4}年\d{1,2}月\d{1,2}日\s+\d{1,2}:\d{2}/.test(l.trim()),
+  const nativeFormat = lines.some(
+    (line, i) => i > 0 && lines[i - 1].trim() && wechatTime.test(line.trim()),
   );
   const structured =
     nativeFormat ||
@@ -47,11 +49,7 @@ export function parseChat(raw: string): {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const next = lines[i + 1]?.trim();
-    if (
-      line.trim() &&
-      next &&
-      /^\d{4}年\d{1,2}月\d{1,2}日\s+\d{1,2}:\d{2}(?::\d{2})?$/.test(next)
-    ) {
+    if (line.trim() && next && wechatTime.test(next)) {
       push();
       current = { speaker: line.trim(), timestamp: next, text: "" };
       i++;

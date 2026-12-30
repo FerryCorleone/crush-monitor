@@ -2,6 +2,32 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseChat, toMessages } from "../shared/parser";
 
+test("WeChat three-line headers keep numeric dates and names separate", () => {
+  const result = parseChat(
+    "小明\r\n2026/11/29 11:55\r\n今天天气不错\r\n\r\n小明\r\n2026/11/29 11:57\r\n明天见",
+  );
+  assert.deepEqual(result.messages, [
+    { speaker: "小明", timestamp: "2026/11/29 11:55", text: "今天天气不错" },
+    { speaker: "小明", timestamp: "2026/11/29 11:57", text: "明天见" },
+  ]);
+  assert.deepEqual(result.warnings, []);
+});
+
+test("WeChat numeric dates keep time-like lines inside message bodies", () => {
+  const result = parseChat(
+    "Alex Lee\n2026-9-7 8:05:03\nLet's meet at 10:00\n[10:01] Me: OK\n\nMe\n2026-9-7 8:06\nSure",
+  );
+  assert.deepEqual(result.messages, [
+    {
+      speaker: "Alex Lee",
+      timestamp: "2026-9-7 8:05:03",
+      text: "Let's meet at 10:00\n[10:01] Me: OK",
+    },
+    { speaker: "Me", timestamp: "2026-9-7 8:06", text: "Sure" },
+  ]);
+  assert.deepEqual(result.warnings, []);
+});
+
 test("QQ month-day headers keep names stable across dates and repeated speakers", () => {
   const result = parseChat(
     "小雨: 09-17 19:26:53\n这个剧还可以\n\n小雨: 09-17 19:27:07\n简单，治愈就行\n\nAlex Lee: 09-18 19:27:32\n还是喜欢情节和表演",
