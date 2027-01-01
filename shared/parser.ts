@@ -16,6 +16,25 @@ const whatsappDash = new RegExp(`^(${exportTime})\\s+-\\s+(.*)$`, "i");
 const namedText = /^([^：:<>]{1,80}?)[：:]\s*(.*)$/;
 const cleanHeader = (line: string) =>
   line.replace(/^[\uFEFF\u200e\u200f]+/, "").trim();
+// Identify the format from the first recognizable header, not a date-shaped
+// line buried in a message body. A standalone full date is not a single-line
+// speaker header (the generic header regex would otherwise split it).
+const singleLineHeader = (line: string) =>
+  !wechatTime.test(line) &&
+  (qq.test(line) ||
+    bracket.test(line) ||
+    header.test(line) ||
+    whatsappBracket.test(line) ||
+    whatsappDash.test(line));
+const wechatHeader = (line: string, next: string | undefined) =>
+  Boolean(
+    line &&
+    !/[：:]$/.test(line) &&
+    !wechatTime.test(line) &&
+    !singleLineHeader(line) &&
+    next &&
+    wechatTime.test(next),
+  );
 const media =
   /^\[(?:图片|语音|视频|动画表情|表情包|文件|不支持的消息|撤回消息)\]$|^<?(?:media omitted|image omitted|video omitted|audio omitted|sticker omitted)>?$/i;
 export function parseChat(raw: string): {
@@ -25,21 +44,32 @@ export function parseChat(raw: string): {
   const lines = raw.replace(/\r\n?/g, "\n").split("\n");
   const messages: Parsed[] = [];
   const warnings: string[] = [];
-  const nativeFormat = lines.some(
-    (line, i) => i > 0 && lines[i - 1].trim() && wechatTime.test(line.trim()),
-  );
-  const structured =
-    nativeFormat ||
-    lines.some((line) => {
-      const value = cleanHeader(line);
-      return (
-        qq.test(value) ||
-        bracket.test(value) ||
-        header.test(value) ||
-        whatsappBracket.test(value) ||
-        whatsappDash.test(value)
-      );
-    });
+  const firstHeader = lines.findIndex((line, i) => {
+    const value = cleanHeader(line);
+    return singleLineHeader(value) || wechatHeader(value, lines[i + 1]?.trim());
+  });
+  const nativeFormat =
+    firstHeader >= 0 &&
+    wechatHeader(
+      cleanHeader(lines[firstHeader]),
+      lines[firstHeader + 1]?.trim(),
+    );
+  const structured = firstHeader >= 0;
+  // Desktop WeChat usually separates records with an empty line. When that
+  // boundary is present, a name/date-shaped pair inside a body is not enough
+  // to start a new record. Compact exports without separators still work.
+  const boundaryNames = new Set<string>();
+  let separatedNative = false;
+  if (nativeFormat) {
+    boundaryNames.add(cleanHeader(lines[firstHeader]));
+    for (let i = firstHeader + 2; i < lines.length; i++) {
+      const name = cleanHeader(lines[i]);
+      if (!lines[i - 1].trim() && wechatHeader(name, lines[i + 1]?.trim())) {
+        separatedNative = true;
+        boundaryNames.add(name);
+      }
+    }
+  }
   let current: Parsed | undefined;
   const push = () => {
     if (current?.text.trim())
@@ -49,9 +79,16 @@ export function parseChat(raw: string): {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const next = lines[i + 1]?.trim();
-    if (line.trim() && next && wechatTime.test(next)) {
+    if (
+      nativeFormat &&
+      next &&
+      wechatHeader(cleanHeader(line), next) &&
+      (!separatedNative ||
+        boundaryNames.has(cleanHeader(line)) ||
+        !lines[i - 1]?.trim())
+    ) {
       push();
-      current = { speaker: line.trim(), timestamp: next, text: "" };
+      current = { speaker: cleanHeader(line), timestamp: next, text: "" };
       i++;
       continue;
     }
@@ -78,7 +115,7 @@ export function parseChat(raw: string): {
       continue;
     }
     const b = value.match(bracket);
-    const h = value.match(header);
+    const h = wechatTime.test(value) ? null : value.match(header);
     const inline = value.match(namedText);
     if (!nativeFormat && b) {
       push();
@@ -208,16 +245,30 @@ export function mergeMessages(
             incoming.slice(0, overlap).every((m, j) => equal(old[i + j], m)),
         ).length
       : 0;
-  const stamp = (s: string | null) =>
-    s && /^\d{4}/.test(s)
-      ? Date.parse(
-          s
-            .replace("年", "-")
-            .replace("月", "-")
-            .replace("日", "")
-            .replace(" ", "T"),
-        )
+  // Compare unambiguous year-first wall-clock timestamps without relying on
+  // browser-specific Date.parse support for slashes or unpadded components.
+  // Keep the original timestamp in the message; never guess month/day order.
+  const stamp = (s: string | null) => {
+    if (!s || !wechatTime.test(s)) return NaN;
+    const parts = s.match(/\d+/g)!.map(Number);
+    const [year, month, day, hour, minute, second = 0] = parts;
+    if (
+      month < 1 ||
+      month > 12 ||
+      day < 1 ||
+      day > 31 ||
+      hour > 23 ||
+      minute > 59 ||
+      second > 59
+    )
+      return NaN;
+    const date = new Date(0);
+    date.setUTCFullYear(year, month - 1, day);
+    date.setUTCHours(hour, minute, second, 0);
+    return date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+      ? date.getTime()
       : NaN;
+  };
   const firstNew = incoming[overlap];
   const backwards =
     firstNew && stamp(firstNew.timestamp) < stamp(old.at(-1)!.timestamp);

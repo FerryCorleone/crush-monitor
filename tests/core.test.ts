@@ -317,3 +317,34 @@ test("意图候选覆盖日常与边界场景，前三项保留原始概率", as
   assert.equal(topIntents({ unknown: 0.001 })[0].percent, "<1%");
   assert.deepEqual(topIntents(), []);
 });
+
+test("year-first numeric WeChat append detects earlier batches without changing raw dates", () => {
+  for (const [newer, older] of [
+    ["2026/11/29 11:57", "2026/11/29 11:55"],
+    ["2026-9-7 8:06", "2026-9-7 8:05"],
+    ["2026-09-07 08:06:05", "2026年9月7日 8:06:04"],
+  ]) {
+    const a = msg(`甲\n${newer}\n新的内容`);
+    const b = msg(`乙\n${older}\n旧的内容`);
+    assert.equal(mergeMessages(a, b).ambiguous, true);
+    assert.equal(mergeMessages(b, a).ambiguous, false);
+    assert.equal(mergeMessages(a, b, "append").messages[1].timestamp, older);
+    assert.equal(a[0].timestamp, newer);
+  }
+});
+
+test("append does not guess ambiguous month/day or invalid dates", () => {
+  const a = toMessages(
+    [{ speaker: "甲", timestamp: "2026/11/29 11:57", text: "new" }],
+    "甲",
+  );
+  for (const timestamp of [
+    "09/10/2026 10:00",
+    "2026/02/30 11:00",
+    "2026/09/01 25:00",
+    "2026/09-01 11:00",
+  ]) {
+    const b = toMessages([{ speaker: "乙", timestamp, text: "old" }], "甲");
+    assert.equal(mergeMessages(a, b).ambiguous, false);
+  }
+});
