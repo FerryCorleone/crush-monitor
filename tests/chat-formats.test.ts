@@ -2,6 +2,32 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseChat, toMessages } from "../shared/parser";
 
+test("WeChat three-line headers keep numeric dates and names separate", () => {
+  const result = parseChat(
+    "小明\r\n2026/11/29 11:55\r\n今天天气不错\r\n\r\n小明\r\n2026/11/29 11:57\r\n明天见",
+  );
+  assert.deepEqual(result.messages, [
+    { speaker: "小明", timestamp: "2026/11/29 11:55", text: "今天天气不错" },
+    { speaker: "小明", timestamp: "2026/11/29 11:57", text: "明天见" },
+  ]);
+  assert.deepEqual(result.warnings, []);
+});
+
+test("WeChat numeric dates keep time-like lines inside message bodies", () => {
+  const result = parseChat(
+    "Alex Lee\n2026-9-7 8:05:03\nLet's meet at 10:00\n[10:01] Me: OK\n\nMe\n2026-9-7 8:06\nSure",
+  );
+  assert.deepEqual(result.messages, [
+    {
+      speaker: "Alex Lee",
+      timestamp: "2026-9-7 8:05:03",
+      text: "Let's meet at 10:00\n[10:01] Me: OK",
+    },
+    { speaker: "Me", timestamp: "2026-9-7 8:06", text: "Sure" },
+  ]);
+  assert.deepEqual(result.warnings, []);
+});
+
 test("QQ month-day headers keep names stable across dates and repeated speakers", () => {
   const result = parseChat(
     "小雨: 09-17 19:26:53\n这个剧还可以\n\n小雨: 09-17 19:27:07\n简单，治愈就行\n\nAlex Lee: 09-18 19:27:32\n还是喜欢情节和表演",
@@ -82,4 +108,94 @@ test("existing bracket and name-time transcripts preserve colon-bearing bodies",
       .length,
     2,
   );
+});
+
+test("two English WeChat speakers map to roles without date names", () => {
+  const result = parseChat(
+    "Alex\n2026/11/29 11:55\nHello\nSam\n2026/11/29 11:57\nOK",
+  );
+  assert.deepEqual(
+    result.messages.map((m) => m.speaker),
+    ["Alex", "Sam"],
+  );
+  assert.deepEqual(
+    result.messages.map((m) => m.timestamp),
+    ["2026/11/29 11:55", "2026/11/29 11:57"],
+  );
+  assert.deepEqual(result.warnings, []);
+  assert.deepEqual(
+    toMessages(result.messages, "Alex").map((m) => m.sender),
+    ["self", "other"],
+  );
+});
+
+test("QQ body with a standalone year-first date keeps both speakers and text", () => {
+  const result = parseChat(
+    "Alex: 09-17 19:26:53\nReminder time:\n2026/11/29 11:55\n\nSam: 09-18 19:27:32\nOK",
+  );
+  assert.deepEqual(result.messages, [
+    {
+      speaker: "Alex",
+      timestamp: "09-17 19:26:53",
+      text: "Reminder time:\n2026/11/29 11:55",
+    },
+    { speaker: "Sam", timestamp: "09-18 19:27:32", text: "OK" },
+  ]);
+  assert.deepEqual(result.warnings, []);
+});
+
+test("WeChat date-shaped body keeps text and does not invent a speaker", () => {
+  const result = parseChat(
+    "Alex\n2026/11/29 11:55\nHello\nReminder time:\n2026/11/30 12:15\n\nSam\n2026/11/29 11:57\nOK",
+  );
+  assert.deepEqual(result.messages, [
+    {
+      speaker: "Alex",
+      timestamp: "2026/11/29 11:55",
+      text: "Hello\nReminder time:\n2026/11/30 12:15",
+    },
+    { speaker: "Sam", timestamp: "2026/11/29 11:57", text: "OK" },
+  ]);
+  assert.deepEqual(result.warnings, []);
+});
+
+test("single-line and WhatsApp format detection is not changed by a body date", () => {
+  for (const raw of [
+    "Alex 2026/11/29 11:55\nReminder time:\n2026/11/30 12:15\nSam 2026/11/29 11:57\nOK",
+    "[11/29/26, 11:55 AM] Alex: Reminder time:\n2026/11/30 12:15\n[11/29/26, 11:57 AM] Sam: OK",
+  ]) {
+    const result = parseChat(raw);
+    assert.deepEqual(
+      result.messages.map((m) => m.speaker),
+      ["Alex", "Sam"],
+    );
+    assert.equal(result.messages[0].text, "Reminder time:\n2026/11/30 12:15");
+  }
+});
+
+test("blank-separated WeChat records preserve an unlabelled date pair inside the message", () => {
+  const result = parseChat(
+    "Alex\n2026/11/29 11:55\nHello\nReminder time\n2026/11/30 12:15\n\nSam\n2026/11/29 11:57\nOK",
+  );
+  assert.deepEqual(
+    result.messages.map((m) => m.speaker),
+    ["Alex", "Sam"],
+  );
+  assert.equal(
+    result.messages[0].text,
+    "Hello\nReminder time\n2026/11/30 12:15",
+  );
+  assert.deepEqual(result.warnings, []);
+});
+
+test("WeChat with mixed blank separators preserves repeated known speakers", () => {
+  const result = parseChat(
+    "Alex\n2026/11/29 11:55\nHello\n\nSam\n2026/11/29 11:57\nOK\nAlex\n2026/11/29 11:58\nSee you",
+  );
+  assert.deepEqual(
+    result.messages.map((m) => m.speaker),
+    ["Alex", "Sam", "Alex"],
+  );
+  assert.equal(result.messages[2].text, "See you");
+  assert.deepEqual(result.warnings, []);
 });
