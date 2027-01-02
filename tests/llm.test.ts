@@ -399,6 +399,17 @@ test("thinking switches apply only to supported native providers and models", ()
     }),
     {},
   );
+  const aiapi = {
+    ...c,
+    endpoint: "https://api.aiapi.network/v1/chat/completions",
+  };
+  assert.deepEqual(fastInferenceOptions({ ...aiapi, model: "glm-5.3-flash" }), {
+    reasoning_effort: "none",
+  });
+  assert.deepEqual(
+    fastInferenceOptions({ ...aiapi, model: "gpt-6.1-terra" }),
+    {},
+  );
 });
 test("a truncated batch splits once, retries with more budget, and restores original IDs", async () => {
   let calls = 0;

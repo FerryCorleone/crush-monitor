@@ -47,5 +47,7 @@ export function fastInferenceOptions(
       /^kimi-k2\.[56](?:-|$)/.test(m))
   )
     return { thinking: { type: "disabled" } };
+  if (host === "api.aiapi.network" && m === "glm-5.3-flash")
+    return { reasoning_effort: "none" };
   return {};
 }

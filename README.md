@@ -54,6 +54,7 @@ npm start
 | LLM | [硅基流动](https://cloud.siliconflow.cn/account/ak)：创建 API Key | `硅基流动` | 以所选型号为准，不是所有型号都免费 |
 | LLM | [OpenAI](https://platform.openai.com/api-keys) / [Gemini](https://aistudio.google.com/apikey) / [Claude](https://platform.claude.com/settings/keys)：各自创建 API Key | `OpenAI` / `Google Gemini` / `Anthropic Claude` | 以平台和账号为准；聊天会员不等于 API 额度 |
 | LLM | [OpenRouter](https://openrouter.ai/settings/keys) / [Vercel](https://vercel.com/ai-gateway)：创建平台 Key | `OpenRouter · LLM` / `Vercel AI Gateway · LLM` | 以平台及所选型号为准；与上面的 Jev 入口区分 |
+| LLM | [AI API (aiapi.network)](https://aiapi.network/keys)：创建 API Key | `AI API (aiapi.network) · LLM` | 预付费；请求会转给独立的 AI 服务商处理 |
 | 自定义 | 使用服务商提供的 Base URL、模型 ID 和 Key | `其他 OpenAI / Claude 兼容服务` | 支持兼容接口及本机模型；本机无鉴权服务可填 `local` |
 
 粘贴 Key 后，LLM 会自动读取型号列表，选一个快速文本型号，再点「检测连接并保存」。若没有列表，按平台控制台填写模型 ID；检测失败不会覆盖旧配置。若提示 Key 无效或额度不足，回对应平台检查 Key 与余额。
