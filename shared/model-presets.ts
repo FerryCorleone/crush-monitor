@@ -145,6 +145,14 @@ export const MODEL_PRESETS = [
     keyUrl: "https://vercel.com/ai-gateway",
   },
   {
+    id: "aiapi-network",
+    name: "AI API (aiapi.network) · LLM",
+    protocol: "openai",
+    baseUrl: "https://api.aiapi.network/v1",
+    model: "glm-5.3-flash",
+    keyUrl: "https://aiapi.network/keys",
+  },
+  {
     id: "custom",
     name: "其他 OpenAI / Claude 兼容服务",
     protocol: "openai",

@@ -54,6 +54,7 @@ Open **http://127.0.0.1:3178/**. Model settings appear on first launch; later, o
 | LLM | [SiliconFlow](https://cloud.siliconflow.cn/account/ak): create API key | `硅基流动` | Depends on the model; not all models are free |
 | LLM | [OpenAI](https://platform.openai.com/api-keys) / [Gemini](https://aistudio.google.com/apikey) / [Claude](https://platform.claude.com/settings/keys): create the matching key | `OpenAI` / `Google Gemini` / `Anthropic Claude` | Depends on provider and account; chat subscriptions are separate |
 | LLM | [OpenRouter](https://openrouter.ai/settings/keys) / [Vercel](https://vercel.com/ai-gateway): create a platform key | `OpenRouter · LLM` / `Vercel AI Gateway · LLM` | Depends on provider and model; these are separate from the Jev entries |
+| LLM | [AI API (aiapi.network)](https://aiapi.network/keys): create an API key | `AI API (aiapi.network) · LLM` | Prepaid; requests are passed on to independent AI providers |
 | Custom | Use your provider's Base URL, model ID and key | `其他 OpenAI / Claude 兼容服务` | Compatible APIs and local servers supported; use `local` for a local server without authentication |
 
 After pasting a key, LLM providers load a model list. Pick a fast text model, then click **检测连接并保存** (Test and save). If listing is unavailable, enter the model ID from the provider's console. Failed tests preserve the old configuration. If the app reports an invalid key or insufficient credits, check your key and balance with the provider.
